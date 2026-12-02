@@ -536,6 +536,8 @@ Gfx transparent_star_LoveHeart_mesh_layer_5_tri_0[] = {
 
 
 Gfx mat_transparent_star__1_f3d[] = {
+	// Vertex normals require lighting regardless of the previous transparent model.
+	gsSPSetGeometryMode(G_LIGHTING),
 	gsSPClearGeometryMode(G_CULL_BACK),
     gsSPLightColor(LIGHT_1, 0xffffffff),
     gsSPLightColor(LIGHT_2, 0x7f7f7fff),

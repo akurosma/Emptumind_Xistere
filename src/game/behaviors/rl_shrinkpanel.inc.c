@@ -62,7 +62,8 @@ void bhv_rl_shrinkpanel_loop(void) {
     if (o->oAction == 1) {
         cur_obj_rotate_face_angle_using_vel();
 
-        if (abs((s16)(o->oFlippanelTargetAngle - o->oFaceAngleRoll)) < FLIP_SPEED) {
+        s16 diff = (s16)(o->oFlippanelTargetAngle - o->oFaceAngleRoll);
+        if ((diff < 0 ? -(s32) diff : (s32) diff) < FLIP_SPEED) {
             o->oFaceAngleRoll = o->oFlippanelTargetAngle;
             o->oAngleVelRoll = 0;
             o->oAction = o->oShrinkStarted ? 2 : 0;

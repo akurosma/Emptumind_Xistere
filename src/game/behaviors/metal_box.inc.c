@@ -65,7 +65,7 @@ static s32 metal_box_can_step_down(s16 yaw, f32 maxDrop, f32 aheadDist) {
     // for a BFSP. This avoids getting stuck one step before the platform edge.
     f32 aheadX = o->oPosX + sins(yaw) * METAL_BOX_BFSP_EXTRA_AHEAD;
     f32 aheadZ = o->oPosZ + coss(yaw) * METAL_BOX_BFSP_EXTRA_AHEAD;
-    f32 aheadFloorY = find_floor(aheadX, o->oPosY, aheadZ, &floor);
+    find_floor(aheadX, o->oPosY, aheadZ, &floor);
     if (floor != NULL
         && (floor->flags & SURFACE_FLAG_DYNAMIC)
         && floor->object != NULL

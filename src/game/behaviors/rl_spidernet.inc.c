@@ -24,7 +24,7 @@ static struct Object *sSpidernetActive = NULL;
 static void rl_spidernet_set_collision(const Collision *collision) {
     const Collision *segCollision = segmented_to_virtual(collision);
     if (o->collisionData != segCollision) {
-        o->collisionData = segCollision;
+        o->collisionData = (void *) segCollision;
         o->oFlags &= ~OBJ_FLAG_DONT_CALC_COLL_DIST;
     }
 }

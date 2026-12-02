@@ -3,10 +3,6 @@
 #include "game/print.h"
 #include "include/sounds.h"
 
-static s32 sHeldEnvSoundId = 0;
-static s32 sHeldEnvSoundTimer = 0;
-static s32 sHeldAirSoundId = 0;
-static s32 sHeldAirSoundTimer = 0;
 
 //==============================
 // カテゴリ定義

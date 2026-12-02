@@ -96,7 +96,7 @@ static s32 rl_candle_should_light(void) {
 
 static void rl_candle_play_tick_sound(void) {
     // フレーム単位で「遅い音を優先」させるための集約状態
-    static s32 sTickSoundFrame = -1;
+    static u32 sTickSoundFrame = (u32) -1;
     static u8 sTickPlayedSlow = FALSE;
     static u8 sTickPendingFast = FALSE;
 
@@ -293,7 +293,7 @@ void bhv_rl_bfsp_platform_loop(void) {
 #define RL_BFSPNO_BRIGHTNESS_PHASE_FRAMES (3 * RL_CANDLE_FRAMES_PER_SECOND)
 
 // Render-time brightness cycle for the inactive BFSP platform (MODEL_CCM_RL_BFSPNO).
-Gfx *geo_rl_bfspno_brightness(s32 callContext, struct GraphNode *node, UNUSED Mat4 *mtx) {
+Gfx *geo_rl_bfspno_brightness(s32 callContext, UNUSED struct GraphNode *node, UNUSED Mat4 *mtx) {
     if (callContext != GEO_CONTEXT_RENDER) {
         return NULL;
     }

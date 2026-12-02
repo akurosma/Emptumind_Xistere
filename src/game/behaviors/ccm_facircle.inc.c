@@ -7,7 +7,7 @@
 #define CCM_FACIRCLE_LIFETIME_FRAMES 90
 
 // Gate FALaser SFX so simultaneous spawns in the same frame only play once.
-static s32 sCcmFALaserSfxLastFrame = -1;
+static u32 sCcmFALaserSfxLastFrame = (u32) -1;
 
 // Center-outward ripple on the FACircle plane (XY), displacing along Z.
 static void ccm_facircle_apply_wave(void) {

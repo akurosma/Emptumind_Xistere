@@ -8,11 +8,9 @@
 #include <string.h>
 
 u8 get_bank_for_sequence(s32 seqId);
-static s32 sHasResetInstruments = FALSE;
 static s32 sLastLevelNum = -1; 
 #define INPUT_COOLDOWN_FRAMES 7
 #define MUSIC_COUNT SEQ_COUNT
-static s16 sMusicIndex = 1;
 #define MAX_VISIBLE_ITEMS 9
 #define MUSIC_SELECTOR_MODE_MUSIC   0
 #define MUSIC_SELECTOR_MODE_TEMPO   1
@@ -28,9 +26,6 @@ const char *get_instrument_name(struct Instrument *instr);
 
 // === 楽器管理 ===
 s32 sChannelInstrumentId[16] = { [0 ... 15] = -1 };
-static s32 stickUpPressedLastFrame = FALSE;
-static s32 stickDownPressedLastFrame = FALSE;
-static s32 scrollDelay = INSTR_LIST_SCROLL_INITIAL_DELAY;
 static s32 sSelectedChannelIndex = 0;
 static s32 sInstrumentCycleIndex = 0;
 static s32 sLastSelectorMode = -1; // INSTRモード突入を検知するため
@@ -177,7 +172,6 @@ sLastLevelNum = gCurrLevelNum;
 
             // === 現在のサウンドバンク表示 ===
             if (o->oMusicSelectorMode == MUSIC_SELECTOR_MODE_INSTR || sInstrumentListActive) {
-                s32 seqId = gSequencePlayers[SEQ_PLAYER_LEVEL].seqId;
                 u8 bankIndex = get_active_bank_index();
                 char bankStr[32];
                 sprintf(bankStr, "BANK:%02X", bankIndex);
@@ -231,7 +225,6 @@ sLastLevelNum = gCurrLevelNum;
 
     u8 bankIndex = get_active_bank_index();
     struct CtlEntry *entry = &gCtlEntries[bankIndex];
-    struct Instrument **set = entry->instruments;
     s32 count = entry->numInstruments;
     s32 visibleCount = 9;
     s32 startIndex = sInstrumentListScroll;
@@ -381,7 +374,7 @@ sLastLevelNum = gCurrLevelNum;
                     if (gPlayer1Controller->buttonPressed & A_BUTTON) {
     if (selectedChan && selectedChan->instrument) {
         const char *name = get_instrument_name(selectedChan->instrument);
-        if (strcmp(name, "Drum") == 0) {
+        if (strncmp(name, "Drum", sizeof("Drum")) == 0) {
             //ドラムは変更不可
             //play_sound(SOUND_MENU_CAMERA_BUZZ, gGlobalSoundSource);
             break;
@@ -415,7 +408,7 @@ if (o->oMusicSelectorMode == MUSIC_SELECTOR_MODE_INSTR &&
                     if (gPlayer1Controller->buttonPressed & START_BUTTON) {
     if (selectedChan && selectedChan->instrument) {
         const char *name = get_instrument_name(selectedChan->instrument);
-        if (strcmp(name, "Drum") == 0) {
+        if (strncmp(name, "Drum", sizeof("Drum")) == 0) {
             //ドラムは変更不可
             //play_sound(SOUND_MENU_CAMERA_BUZZ, gGlobalSoundSource);
             break;

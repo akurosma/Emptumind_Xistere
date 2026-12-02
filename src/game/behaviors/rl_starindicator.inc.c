@@ -15,7 +15,7 @@ void bhv_rl_starindicator_init(void) {
 
 void bhv_rl_starindicator_loop(void) {
     u32 rlstarindicatorFlags = save_file_get_star_flags(gCurrSaveFileNum - 1, COURSE_NUM_TO_INDEX(COURSE_WF));
-    u32 rlstarindicatoronflag = 0;
+    s32 rlstarindicatoronflag = 0;
 
     for (int i = 0; i < WF_STAR_COUNT; i++) {
         if (rlstarindicatorFlags & wfStars[i]) {

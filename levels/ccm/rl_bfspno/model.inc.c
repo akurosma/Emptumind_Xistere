@@ -335,9 +335,11 @@ Gfx mat_revert_rl_bfspno_f3dlite_material[] = {
 Gfx rl_bfspno_rl_bfspno_mesh_layer_5[] = {
 	gsSPClearGeometryMode(G_LIGHTING),
 	gsSPVertex(rl_bfspno_rl_bfspno_mesh_layer_5_vtx_cull + 0, 8, 0),
+	// Restore lighting before culling, which can end this display list early.
+	gsSPSetGeometryMode(G_LIGHTING),
+	gsSPCullDisplayList(0, 7),
 	// ライティングは使わず頂点カラーをそのまま使う
 	gsSPClearGeometryMode(G_LIGHTING),
-	gsSPCullDisplayList(0, 7),
 	gsSPDisplayList(mat_rl_bfspno_f3dlite_material),
 	gsSPDisplayList(rl_bfspno_rl_bfspno_mesh_layer_5_tri_0),
 	gsSPDisplayList(mat_revert_rl_bfspno_f3dlite_material),

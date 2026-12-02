@@ -95,7 +95,7 @@ void bhv_rl_temporeset_loop(void) {
 
 extern Vtx rl_temporeset_rl_temporeset_mesh_layer_5_vtx_0[]; // 宣言
 
-Gfx *geo_set_envcolor(s32 callContext, struct GraphNode *node, UNUSED Mat4 *mtx) {
+Gfx *geo_set_envcolor(s32 callContext, UNUSED struct GraphNode *node, UNUSED Mat4 *mtx) {
     if (callContext != GEO_CONTEXT_RENDER) return NULL;
 
     hsv hsvcol;
@@ -120,7 +120,7 @@ Gfx *geo_set_envcolor(s32 callContext, struct GraphNode *node, UNUSED Mat4 *mtx)
     return NULL;
 }
 
-/*Gfx *geo_set_envcolor(s32 callContext, struct GraphNode *node, UNUSED Mat4 *mtx) {
+/*Gfx *geo_set_envcolor(s32 callContext, UNUSED struct GraphNode *node, UNUSED Mat4 *mtx) {
     if (callContext != GEO_CONTEXT_RENDER) return NULL;
 
     hsv hsvcol;
