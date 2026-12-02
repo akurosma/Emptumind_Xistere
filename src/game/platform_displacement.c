@@ -11,22 +11,28 @@
 #include "sm64.h"
 #include "behavior_data.h"
 #include "surface_terrains.h"
+#include "game_init.h"
 
 #include "config.h"
 
 struct Object *gMarioPlatform = NULL;
-static u8 sPlatformHazardGraceFrames = 0;
+static struct PlatformDisplacementInfo sMarioDisplacementInfo;
+static Vec3f sMarioAmountDisplaced;
+static struct Object *sMarioStickyPlatform;
+static struct Object *sMarioCeilingPlatform;
+static struct PlatformDisplacementInfo sMarioStickyDisplacementInfo;
+static struct PlatformDisplacementInfo sMarioCeilingDisplacementInfo;
+static u8 sPlatformHazardGraceFrames;
 
-//////////////////////////////////////////////////
-//     Serene Fusionからファイルまるコピしてる     //
-//////////////////////////////////////////////////
+/* Match the existing airborne handlers; do not change Sticky action semantics. */
+static s32 mario_is_sticky(void) {
+    return gMarioState->prevAction == ACT_AIR_HIT_WALL
+        && gMarioState->actionArg == 3
+        && (gMarioState->action == ACT_BACKWARD_AIR_KB
+            || gMarioState->action == ACT_FORWARD_AIR_KB
+            || gMarioState->action == ACT_SOFT_BONK);
+}
 
-/**
- * Determine if Mario is standing on a platform object, meaning that he is
- * within 4 units of the floor. Set his referenced platform object accordingly.
- */
- 
-//scut update, add in support for hanging from platform and sticky walls
 static s32 is_hazard_floor_type(s16 floorType) {
     return (floorType == SURFACE_CCM_DEATH1
          || floorType == SURFACE_INSTANT_QUICKSAND
@@ -50,12 +56,18 @@ static s32 should_ignore_platform_for_falaser(struct Surface *floor) {
         || obj_has_behavior(floor->object, bhvCcmFALaser);
 }
 
+
+
+/**
+ * Determine if Mario is standing on a platform object, meaning that he is
+ * within 4 units of the floor. Set his referenced platform object accordingly.
+ */
 void update_mario_platform(void) {
     struct Surface *floor;
+    struct Object *previousPlatform = gMarioPlatform;
     f32 marioX, marioY, marioZ;
     f32 floorHeight;
     u32 awayFromFloor;
-    struct Object *prevPlatform;
 
     if (gMarioObject == NULL) {
         return;
@@ -66,85 +78,132 @@ void update_mario_platform(void) {
     //  of displacement since he is considered to be far from the platform's
     //  axis of rotation.
 
-    prevPlatform = gMarioPlatform;
-
-    marioX = gMarioState->pos[0];
-    marioY = gMarioState->pos[1];
-    marioZ = gMarioState->pos[2];
+    marioX = gMarioObject->oPosX;
+    marioY = gMarioObject->oPosY;
+    marioZ = gMarioObject->oPosZ;
     floorHeight = find_floor(marioX, marioY, marioZ, &floor);
 
     awayFromFloor =  absf(marioY - floorHeight) >= 4.0f;
-	
-	if (gMarioState->wall != NULL) {
-		if(gMarioState->wall->type == SURFACE_STICKY){
-			if(gMarioState->wall->object){
-				gMarioPlatform = gMarioState->wall->object;
-				gMarioObject->platform = gMarioState->wall->object;
-                sPlatformHazardGraceFrames = 2;
-				return;
-			}
-		}
-	}
-	if (gMarioState->ceil != NULL && gMarioState->action & ACT_FLAG_HANGING) {
-		if(gMarioState->ceil->object){
-			gMarioPlatform = gMarioState->ceil->object;
-			gMarioObject->platform = gMarioState->ceil->object;
-            sPlatformHazardGraceFrames = 2;
-			return;
-		}
-	}
 
     if (awayFromFloor) {
-        if (prevPlatform != NULL && floor != NULL && is_hazard_floor_type(floor->type) && sPlatformHazardGraceFrames > 0) {
-            gMarioPlatform = prevPlatform;
-            gMarioObject->platform = prevPlatform;
+        /* Preserve the existing hazard-floor tolerance, for floor platforms only. */
+        if (previousPlatform != NULL && floor != NULL
+            && is_hazard_floor_type(floor->type) && sPlatformHazardGraceFrames > 0
+            && (previousPlatform->activeFlags & ACTIVE_FLAG_ACTIVE)
+            && previousPlatform->header.gfx.throwMatrix != NULL) {
+            gMarioPlatform = previousPlatform;
+            gMarioObject->platform = previousPlatform;
             sPlatformHazardGraceFrames--;
         } else {
             gMarioPlatform = NULL;
             gMarioObject->platform = NULL;
+            sPlatformHazardGraceFrames = 0;
         }
     } else {
-        if (should_ignore_platform_for_falaser(floor)) {
-            gMarioPlatform = NULL;
-            gMarioObject->platform = NULL;
-        } else if (floor != NULL && floor->object != NULL) {
+        if (floor != NULL && floor->object != NULL && !should_ignore_platform_for_falaser(floor)) {
+            sPlatformHazardGraceFrames = 2;
             gMarioPlatform = floor->object;
             gMarioObject->platform = floor->object;
-            sPlatformHazardGraceFrames = 2;
+            // If this is the first frame of Mario standing on the platform,
+            // then initialise his platform displacement info struct
+            if ((floor->object != sMarioDisplacementInfo.prevPlatform) || (gGlobalTimer != sMarioDisplacementInfo.prevTimer)) {
+                update_platform_displacement_info(&sMarioDisplacementInfo, gMarioState->pos, gMarioState->faceAngle[1], floor->object);
+            }
         } else {
             gMarioPlatform = NULL;
             gMarioObject->platform = NULL;
+            sPlatformHazardGraceFrames = 0;
         }
+    }
+
+    /* Keep attachment histories independent from the ordinary floor platform. */
+    sMarioStickyPlatform = mario_is_sticky() && gMarioState->wall != NULL
+        && gMarioState->wall->type == SURFACE_STICKY ? gMarioState->wall->object : NULL;
+    if (sMarioStickyPlatform == NULL) {
+        sMarioStickyDisplacementInfo.prevPlatform = NULL;
+    }
+    sMarioCeilingPlatform = (gMarioState->action & ACT_FLAG_HANGING)
+        && gMarioState->ceil != NULL ? gMarioState->ceil->object : NULL;
+    if (sMarioCeilingPlatform == NULL) {
+        sMarioCeilingDisplacementInfo.prevPlatform = NULL;
     }
 }
 
 /**
- * Get Mario's position and store it in x, y, and z.
+ * Set the values in the platform displacement struct for use next frame
  */
-void get_mario_pos(f32 *x, f32 *y, f32 *z) {
-    *x = gMarioStates[0].pos[0];
-    *y = gMarioStates[0].pos[1];
-    *z = gMarioStates[0].pos[2];
+void update_platform_displacement_info(struct PlatformDisplacementInfo *displaceInfo, Vec3f pos, s16 yaw, struct Object *platform) {
+    Vec3f scaledPos, yawVec, localPos;
+
+    // Avoid a crash if the platform unloaded its collision while stood on or is static
+    if (platform->header.gfx.throwMatrix == NULL) return;
+
+    // Update position
+    vec3_diff(localPos, pos, (*platform->header.gfx.throwMatrix)[3]);
+    linear_mtxf_transpose_mul_vec3(*platform->header.gfx.throwMatrix, scaledPos, localPos);
+    vec3_quot(displaceInfo->prevTransformedPos, scaledPos, platform->header.gfx.scale);
+    vec3_copy(displaceInfo->prevPos, pos);
+
+    // Update yaw
+    vec3_set(yawVec, sins(yaw), 0, coss(yaw));
+    linear_mtxf_transpose_mul_vec3(*platform->header.gfx.throwMatrix, displaceInfo->prevTransformedYawVec, yawVec);
+    displaceInfo->prevYaw = yaw;
+
+    // Update platform and timer
+    displaceInfo->prevPlatform = platform;
+    displaceInfo->prevTimer = gGlobalTimer;
 }
 
 /**
- * Set Mario's position.
+ * Apply one frame of platform displacement to Mario or an object using the given
+ * platform.
  */
-void set_mario_pos(f32 x, f32 y, f32 z) {
-    gMarioStates[0].pos[0] = x;
-    gMarioStates[0].pos[1] = y;
-    gMarioStates[0].pos[2] = z;
+void apply_platform_displacement(struct PlatformDisplacementInfo *displaceInfo, Vec3f pos, s16 *yaw, struct Object *platform) {
+    Vec3f posDifference;
+    Vec3f yawVec;
+    Vec3f scaledPos;
+    // Determine how much Mario turned on his own since last frame
+    s16 yawDifference = *yaw - displaceInfo->prevYaw;
+
+    // Avoid a crash if the platform unloaded its collision while stood on or is static
+    if (platform->header.gfx.throwMatrix == NULL) return;
+
+    // Determine how far Mario moved on his own since last frame
+    vec3_diff(posDifference, pos, displaceInfo->prevPos);
+
+    if ((platform == displaceInfo->prevPlatform) && (gGlobalTimer == displaceInfo->prevTimer + 1)) {
+        // For certain objects, only use velocity for displacement rather than the transform
+        // E.g. TTC treadmills
+        if (platform->oFlags & OBJ_FLAG_NO_AUTO_DISPLACEMENT) {
+            pos[0] += platform->oVelX;
+            pos[1] += platform->oVelY;
+            pos[2] += platform->oVelZ;
+        } else {
+            // Transform from relative positions to world positions
+            vec3_prod(scaledPos, displaceInfo->prevTransformedPos, platform->header.gfx.scale);
+            linear_mtxf_mul_vec3(*platform->header.gfx.throwMatrix, pos, scaledPos);
+            vec3_add(pos, (*platform->header.gfx.throwMatrix)[3]);
+
+            // Add on how much Mario moved in the previous frame
+            vec3_add(pos, posDifference);
+
+            // Calculate new yaw
+            linear_mtxf_mul_vec3(*platform->header.gfx.throwMatrix, yawVec, displaceInfo->prevTransformedYawVec);
+            *yaw = atan2s(yawVec[2], yawVec[0]) + yawDifference;
+        }
+    }
+
+    Vec3f oldPos;
+    vec3_sum(oldPos, displaceInfo->prevPos, posDifference);
+    update_platform_displacement_info(displaceInfo, pos, *yaw, platform);
+
+    // If the object is Mario, set inertia
+    if (pos == gMarioState->pos) {
+        vec3_diff(sMarioAmountDisplaced, pos, oldPos);
+    }
 }
 
-#ifdef PLATFORM_DISPLACEMENT_2
-static struct PlatformDisplacementInfo sMarioDisplacementInfo;
-static Vec3f sMarioAmountDisplaced;
-
-extern s32 gGlobalTimer;
-
-/**
- * Upscale or downscale a vector by another vector.
- */
+/* Preserve Serene Fusion attachment transforms, independently of floor physics. */
 static void scale_vec3f(Vec3f dst, Vec3f src, Vec3f scale, u32 doInverted) {
     if (doInverted) {
         dst[0] = src[0] / scale[0];
@@ -161,7 +220,7 @@ static void scale_vec3f(Vec3f dst, Vec3f src, Vec3f scale, u32 doInverted) {
  * Apply one frame of platform displacement to Mario or an object using the given
  * platform.
  */
-void apply_platform_displacement(struct PlatformDisplacementInfo *displaceInfo, Vec3f pos, s16 *yaw, struct Object *platform) {
+static void apply_attached_platform_displacement(struct PlatformDisplacementInfo *displaceInfo, Vec3f pos, s16 *yaw, struct Object *platform) {
     Vec3f platformPos;
     Vec3f posDifference;
     Vec3f yawVec;
@@ -232,6 +291,7 @@ void apply_platform_displacement(struct PlatformDisplacementInfo *displaceInfo, 
     displaceInfo->prevTimer = gGlobalTimer;
 }
 
+
 // Doesn't change in the code, set this to FALSE if you don't want inertia
 u8 gDoInertia = TRUE;
 
@@ -242,18 +302,24 @@ static u8 sInertiaFirstFrame = FALSE;
  * Apply inertia based on Mario's last platform.
  */
 static void apply_mario_inertia(void) {
+#ifdef MARIO_INERTIA_UPWARD
     // On the first frame of leaving the ground, boost Mario's y velocity
     if (sInertiaFirstFrame) {
-        gMarioState->vel[1] += sMarioAmountDisplaced[1] > 0 ? sMarioAmountDisplaced[1] : 0;
+        if (sMarioAmountDisplaced[1] > 0.0f) {
+            gMarioState->vel[1] += sMarioAmountDisplaced[1];
+        }
     }
+#endif
 
+#ifdef MARIO_INERTIA_LATERAL
     // Apply sideways inertia
     gMarioState->pos[0] += sMarioAmountDisplaced[0];
     gMarioState->pos[2] += sMarioAmountDisplaced[2];
 
     // Drag
-    sMarioAmountDisplaced[0] *= 0.94f;
-    sMarioAmountDisplaced[2] *= 0.94f;
+    sMarioAmountDisplaced[0] *= 0.97f;
+    sMarioAmountDisplaced[2] *= 0.97f;
+#endif
 
     // Stop applying inertia once Mario has landed, or when ground pounding
     if (!(gMarioState->action & ACT_FLAG_AIR) || (gMarioState->action == ACT_GROUND_POUND)) {
@@ -269,7 +335,26 @@ void apply_mario_platform_displacement(void) {
 
     platform = gMarioPlatform;
     if (!(gTimeStopState & TIME_STOP_ACTIVE) && gMarioObject != NULL) {
-        if (platform != NULL) {
+        if (mario_is_sticky() || (gMarioState->action & ACT_FLAG_HANGING)) {
+            struct PlatformDisplacementInfo *info;
+            Vec3f savedFloorDisplacement;
+            if (mario_is_sticky()) {
+                platform = sMarioStickyPlatform;
+                info = &sMarioStickyDisplacementInfo;
+            } else {
+                platform = sMarioCeilingPlatform;
+                info = &sMarioCeilingDisplacementInfo;
+            }
+            sShouldApplyInertia = FALSE;
+            sInertiaFirstFrame = FALSE;
+            if (platform != NULL && (platform->activeFlags & ACTIVE_FLAG_ACTIVE)
+                && platform->header.gfx.throwMatrix != NULL) {
+                vec3_copy(savedFloorDisplacement, sMarioAmountDisplaced);
+                apply_attached_platform_displacement(info, gMarioState->pos,
+                                                    &gMarioState->faceAngle[1], platform);
+                vec3_copy(sMarioAmountDisplaced, savedFloorDisplacement);
+            }
+        } else if (platform != NULL) {
             apply_platform_displacement(&sMarioDisplacementInfo, gMarioState->pos, &gMarioState->faceAngle[1], platform);
             sShouldApplyInertia = TRUE;
             sInertiaFirstFrame = TRUE;
@@ -280,96 +365,18 @@ void apply_mario_platform_displacement(void) {
     }
 }
 
-#else
-
-/**
- * Apply one frame of platform rotation to Mario or an object using the given
- * platform. If isMario is false, use gCurrentObject.
- */
-void apply_platform_displacement(u32 isMario, struct Object *platform) {
-    f32 x, y, z;
-    f32 platformPosX, platformPosY, platformPosZ;
-    Vec3f currentObjectOffset;
-    Vec3f relativeOffset;
-    Vec3f newObjectOffset;
-    Vec3s rotation;
-    Mat4 displaceMatrix;
-
-    rotation[0] = platform->oAngleVelPitch;
-    rotation[1] = platform->oAngleVelYaw;
-    rotation[2] = platform->oAngleVelRoll;
-
-    if (isMario) {
-        get_mario_pos(&x, &y, &z);
-    } else {
-        x = gCurrentObject->oPosX;
-        y = gCurrentObject->oPosY;
-        z = gCurrentObject->oPosZ;
-    }
-
-    x += platform->oVelX;
-    z += platform->oVelZ;
-
-    if (rotation[0] != 0 || rotation[1] != 0 || rotation[2] != 0) {
-        // unusedPitch = rotation[0];
-        // unusedRoll  = rotation[2];
-        // unusedYaw   = platform->oFaceAngleYaw;
-
-        if (isMario) {
-            gMarioStates[0].faceAngle[1] += rotation[1];
-        }
-
-        platformPosX = platform->oPosX;
-        platformPosY = platform->oPosY;
-        platformPosZ = platform->oPosZ;
-
-        currentObjectOffset[0] = x - platformPosX;
-        currentObjectOffset[1] = y - platformPosY;
-        currentObjectOffset[2] = z - platformPosZ;
-
-        rotation[0] = platform->oFaceAnglePitch - platform->oAngleVelPitch;
-        rotation[1] = platform->oFaceAngleYaw - platform->oAngleVelYaw;
-        rotation[2] = platform->oFaceAngleRoll - platform->oAngleVelRoll;
-
-        mtxf_rotate_zxy_and_translate(displaceMatrix, currentObjectOffset, rotation);
-        linear_mtxf_transpose_mul_vec3f(displaceMatrix, relativeOffset, currentObjectOffset);
-
-        rotation[0] = platform->oFaceAnglePitch;
-        rotation[1] = platform->oFaceAngleYaw;
-        rotation[2] = platform->oFaceAngleRoll;
-
-        mtxf_rotate_zxy_and_translate(displaceMatrix, currentObjectOffset, rotation);
-        linear_mtxf_mul_vec3f(displaceMatrix, newObjectOffset, relativeOffset);
-
-        x = platformPosX + newObjectOffset[0];
-        y = platformPosY + newObjectOffset[1];
-        z = platformPosZ + newObjectOffset[2];
-    }
-
-    if (isMario) {
-        set_mario_pos(x, y, z);
-    } else {
-        gCurrentObject->oPosX = x;
-        gCurrentObject->oPosY = y;
-        gCurrentObject->oPosZ = z;
-    }
-}
-
-/**
- * If Mario's platform is not null, apply platform displacement.
- */
-void apply_mario_platform_displacement(void) {
-    struct Object *platform = gMarioPlatform;
-
-    if (!(gTimeStopState & TIME_STOP_ACTIVE) && gMarioObject != NULL && platform != NULL) {
-        apply_platform_displacement(TRUE, platform);
-    }
-}
-#endif
-
 /**
  * Set Mario's platform to NULL.
  */
 void clear_mario_platform(void) {
     gMarioPlatform = NULL;
+    sMarioStickyPlatform = NULL;
+    sMarioCeilingPlatform = NULL;
+    sMarioDisplacementInfo.prevPlatform = NULL;
+    sMarioStickyDisplacementInfo.prevPlatform = NULL;
+    sMarioCeilingDisplacementInfo.prevPlatform = NULL;
+    sPlatformHazardGraceFrames = 0;
+    sShouldApplyInertia = FALSE;
+    sInertiaFirstFrame = FALSE;
+    vec3_zero(sMarioAmountDisplaced);
 }

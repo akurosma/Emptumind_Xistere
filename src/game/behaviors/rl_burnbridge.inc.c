@@ -18,18 +18,6 @@
 #define RLBURNBRIDGE_VTX_COUNT 24
 extern Vtx rl_burnbridge_rl_burnbridge_mesh_layer_1_vtx_0[];
 
-static struct ObjectHitbox sRlBurnbridgeHitbox = {
-    /* interactType:      */ 0,
-    /* downOffset:        */ 0,
-    /* damageOrCoinValue: */ 0,
-    /* health:            */ 0,
-    /* numLootCoins:      */ 0,
-    /* radius:            */ 230, // tightened to reduce unintended hits
-    /* height:            */ 100,
-    /* hurtboxRadius:     */ 0,
-    /* hurtboxHeight:     */ 0,
-};
-
 void bhv_rl_burnbridge_init(void) {
     // Ensure Mario can collide immediately.
     o->oIntangibleTimer = 0;
@@ -61,9 +49,7 @@ void bhv_rl_burnbridge_loop(void) {
 
             // Play burn sound once at start; sample length covers the burn window.
             if (o->oTimer == 0) {
-                struct Object *soundTarget = (gMarioObject != NULL) ? gMarioObject : o;
-                //create_sound_spawner
-            cur_obj_play_sound_1(SOUND_GENERAL2_CUSTOM_BURN_START/*, soundTarget->header.gfx.cameraToObject*/);
+                cur_obj_play_sound_1(SOUND_GENERAL2_CUSTOM_BURN_START);
             }
 
             // Fade opacity from 255 -> 0 over RLBURNBRIDGE_BLACKEN_FR frames (texture switch uses oOpacity).

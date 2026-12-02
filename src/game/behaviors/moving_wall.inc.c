@@ -3,7 +3,6 @@ void bhv_moving_wall_init(void) {
 }
 
 void bhv_moving_wall_loop(void) {
-    s16 fadeFrames = 1;
      if (gMarioObject->platform == o) {
                o->oAngleVelYaw = 0x100;
                 o->oFaceAngleYaw += o->oAngleVelYaw;

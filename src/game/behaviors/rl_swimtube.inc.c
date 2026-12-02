@@ -19,7 +19,7 @@ void bhv_rl_swimtube_init(void) {
 
 
 f32 rl_swimtube_find_home_y(void) {
-    struct Surface floor;
+    struct Surface *floor;
     f32 waterLevel  = find_water_level(o->oPosX, o->oPosZ);
     f32 floorHeight = find_floor(o->oPosX, o->oPosY, o->oPosZ, &floor);
 

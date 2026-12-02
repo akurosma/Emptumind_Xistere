@@ -100,7 +100,7 @@ void bhv_rl_flippanel_loop(void) {
         cur_obj_rotate_face_angle_using_vel();
 
         s16 diff = (s16)(o->oFlippanelTargetAngle - o->oFaceAnglePitch);
-        if (abs(diff) < FLIP_SPEED) {
+        if ((diff < 0 ? -(s32) diff : (s32) diff) < FLIP_SPEED) {
             o->oFaceAnglePitch = o->oFlippanelTargetAngle;
             o->oAngleVelPitch = 0;
             o->oAction = 0;

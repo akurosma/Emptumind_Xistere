@@ -22,7 +22,7 @@ static f32 rl_beepblock_scale_from_bparam(s32 bparam) {
 static void rl_beepblock_set_collision(const Collision *collision) {
     const Collision *segCollision = segmented_to_virtual(collision);
     if (o->collisionData != segCollision) {
-        o->collisionData = segCollision;
+        o->collisionData = (void *) segCollision;
         o->oFlags &= ~OBJ_FLAG_DONT_CALC_COLL_DIST;
     }
 }

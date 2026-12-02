@@ -113,6 +113,8 @@ void cur_obj_init_animation(s32 animIndex);
 void obj_init_animation_with_sound(struct Object *obj, const struct Animation * const* animations, s32 animIndex);
 void cur_obj_enable_rendering(void);
 void cur_obj_disable_rendering(void);
+void cur_obj_enable_rendering_and_become_tangible(struct Object *obj);
+void cur_obj_disable_rendering_and_become_intangible(struct Object *obj);
 void cur_obj_unhide(void);
 void cur_obj_hide(void);
 void cur_obj_set_pos_relative(struct Object *other, f32 dleft, f32 dy, f32 dforward);
